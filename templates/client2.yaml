@@ -1,0 +1,36 @@
+{{- if .Values.client.enabled }}
+{{- range $name := list "ovpn-client-a" "ovpn-client-b" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.namespaceClient }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: {{ $name | quote }} } }
+  template:
+    metadata: { labels: { app: {{ $name | quote }} } }
+    spec:
+      containers:
+      - name: openvpn
+        image: ghcr.io/wfg/openvpn-client
+        command: ["/bin/sh","-c"]
+        args:
+          - |
+            mknod /dev/net/tun c 10 200 2>/dev/null || true
+            chmod 600 /dev/net/tun || true
+            exec openvpn --config /etc/openvpn/client.ovpn --ping 10 --ping-restart 60
+        securityContext:
+          privileged: true
+          capabilities:
+            add: ["NET_ADMIN","NET_RAW"]
+        volumeMounts:
+        - name: ovpn-config
+          mountPath: /etc/openvpn
+      volumes:
+      - name: ovpn-config
+        secret:
+          secretName: {{ $name }}
+---
+{{- end }}
+{{- end }}

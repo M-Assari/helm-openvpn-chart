@@ -1,0 +1,6 @@
+namespaceServer: vpn-helm-test
+namespaceClient: vpn-helm-client2
+server:
+  enabled: true
+client:
+  enabled: false

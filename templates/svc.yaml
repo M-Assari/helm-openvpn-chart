@@ -1,0 +1,16 @@
+{{- if .Values.server.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: openvpn
+  namespace: {{ .Values.namespaceServer }}
+spec:
+  type: NodePort
+  ports:
+  - port: 1194
+    targetPort: 1194
+    protocol: UDP
+    nodePort: 31695
+  selector:
+    app.kubernetes.io/name: openvpn
+{{- end }}

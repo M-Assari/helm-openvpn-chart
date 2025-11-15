@@ -1,0 +1,53 @@
+{{- if .Values.server.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openvpn
+  namespace: {{ .Values.namespaceServer }}
+  labels:
+    app.kubernetes.io/name: openvpn
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: openvpn
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openvpn
+    spec:
+      containers:
+      - name: openvpn
+        image: kylemanna/openvpn
+        command: ["/bin/sh","-c","ovpn_run"]
+        ports:
+        - containerPort: 1194
+          protocol: UDP
+        securityContext:
+          privileged: true
+          capabilities:
+            add: ["NET_ADMIN","NET_RAW"]
+        livenessProbe:
+          exec:
+            command: ["/bin/sh","-lc","pidof openvpn >/dev/null"]
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        startupProbe:
+          exec:
+            command: ["/bin/sh","-lc","ip link show tun0 >/dev/null 2>&1"]
+          failureThreshold: 30
+          periodSeconds: 2
+        volumeMounts:
+        - name: openvpn-data
+          mountPath: /etc/openvpn
+        - name: dev-net-tun
+          mountPath: /dev/net/tun
+      volumes:
+      - name: openvpn-data
+        persistentVolumeClaim:
+          claimName: openvpn-data
+      - name: dev-net-tun
+        hostPath:
+          path: /dev/net/tun
+          type: CharDevice
+{{- end }}

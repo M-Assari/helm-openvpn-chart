@@ -1,0 +1,17 @@
+Server context: {{ .Release.Name }} on {{ .Release.Namespace }}
+Server pod (cluster1):
+  kubectl --context k3d-cluster1 -n {{ .Values.namespaceServer }} get pod -l app.kubernetes.io/name=openvpn
+
+Generate client:
+  SVR=$(kubectl --context k3d-cluster1 -n {{ .Values.namespaceServer }} get pod -l app.kubernetes.io/name=openvpn -o jsonpath='{.items[0].metadata.name}')
+  kubectl --context k3d-cluster1 -n {{ .Values.namespaceServer }} exec "$SVR" -- easyrsa build-client-full <NAME> nopass
+  kubectl --context k3d-cluster1 -n {{ .Values.namespaceServer }} exec "$SVR" -- ovpn_getclient <NAME> > <NAME>.ovpn
+  SRV_DOCKER_IP=$(docker inspect k3d-cluster1-server-0 | awk -F'"' '/"IPAddress": "10\.123\./{print $4; exit}')
+  sed -i "s/^remote .*/remote ${SRV_DOCKER_IP} 31695 udp/" <NAME>.ovpn
+
+Create secret and roll a client on cluster2:
+  kubectl --context k3d-cluster2 -n {{ .Values.namespaceClient }} create secret generic <NAME> \
+    --from-file=client.ovpn=<NAME>.ovpn --dry-run=client -o yaml | \
+  kubectl --context k3d-cluster2 apply -f -
+  # If a matching Deployment exists, restart it:
+  kubectl --context k3d-cluster2 -n {{ .Values.namespaceClient }} rollout restart deploy/<NAME>
